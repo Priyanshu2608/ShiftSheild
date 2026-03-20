@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShiftShield Worker Fallback</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, Segoe UI, Arial, sans-serif;
+        background: radial-gradient(circle at top, #131e1a, #06090c);
+        color: #e8fff7;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+      }
+      .card {
+        max-width: 640px;
+        border: 1px solid #2d5f4a;
+        border-radius: 16px;
+        background: rgba(13, 34, 25, 0.82);
+        padding: 20px;
+      }
+      h1 {
+        margin: 0 0 10px;
+      }
+      p {
+        margin: 8px 0;
+        color: #bde7d8;
+      }
+      code {
+        background: #0d1f17;
+        border: 1px solid #2d5f4a;
+        border-radius: 8px;
+        padding: 3px 6px;
+      }
+      a {
+        color: #86efac;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Worker demo lives in React build</h1>
+      <p>This route is served by the React + Vite app after build.</p>
+      <p>Run: <code>cd phase1\frontend\app && npm install && npm run build</code></p>
+      <p>Then restart backend and open <a href="/worker-prototype">/worker-prototype</a>.</p>
+      <p>Admin view is available at <a href="/dashboard">/dashboard</a>.</p>
+    </main>
+  </body>
+</html>
