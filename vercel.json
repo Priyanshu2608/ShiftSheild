@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://shiftsheild.onrender.com/api/$1"
+    },
+    {
+      "source": "/webhook/(.*)",
+      "destination": "https://shiftsheild.onrender.com/webhook/$1"
+    }
+  ]
+}

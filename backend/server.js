@@ -195,7 +195,7 @@ const serveFallback = async (routePath, res) => {
   }
 };
 
-const server = http.createServer(async (req, res) => {
+export const requestHandler = async (req, res) => {
   const requestUrl = new URL(req.url || "/", `http://${host}:${port}`);
   const routePath = requestUrl.pathname;
 
@@ -325,9 +325,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   return json(res, 404, { error: "Route not found" });
-});
+};
 
-server.listen(port, host, () => {
-  console.log(`ShiftShield Node backend running at http://${host}:${port}`);
-  console.log("Routes: /dashboard, /worker-prototype, /api/*, /webhook/disruption");
-});
+const server = http.createServer(requestHandler);
+
+if (!process.env.VERCEL) {
+  server.listen(port, host, () => {
+    console.log(`ShiftShield Node backend running at http://${host}:${port}`);
+    console.log("Routes: /dashboard, /worker-prototype, /api/*, /webhook/disruption");
+  });
+}
+
+export default requestHandler;
