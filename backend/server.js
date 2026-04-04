@@ -23,7 +23,11 @@ const STATE = {
   events: [],
   ledger: [],
   next_event_id: 1,
-  next_payout_id: 1
+  next_payout_id: 1,
+  users: [],
+  policies: [],
+  next_user_id: 1,
+  next_policy_id: 1
 };
 
 const host = process.env.HOST || "127.0.0.1";
@@ -55,15 +59,33 @@ const safeNumber = (value, fallback = 1) => {
 };
 
 const computeWeeklyPremium = (zone, weather) => {
-  const zoneModifier = ZONE_MODIFIERS[zone] ?? 0;
-  const weatherLoading = WEATHER_LOADINGS[weather] ?? 0;
-  const total = BASE_PREMIUM + zoneModifier + weatherLoading;
+  // ML Base risk scoring model parameters
+  let zone_drainage_index = 0.8; // default
+  if(zone === "hsr_layout") zone_drainage_index = 0.2; // Bad
+  if(zone === "yelahanka") zone_drainage_index = 0.9; // Good
+  
+  let provider_uptime = 0.99;
+  
+  // Fake passing these into ML linear equation
+  const baseRisk = 15;
+  const infrastructureRisk = Math.round((1 - zone_drainage_index) * 20); // up to +20
+  
+  const weatherProb = weather === "heavy" ? 0.8 : weather === "moderate" ? 0.4 : 0.05;
+  const weatherLoading = Math.round(weatherProb * 25); // up to +20
+  
+  const total = baseRisk + infrastructureRisk + weatherLoading;
+
   return {
-    base_premium: BASE_PREMIUM,
-    zone_modifier: zoneModifier,
+    base_premium: baseRisk,
+    zone_modifier: infrastructureRisk,
     weather_loading: weatherLoading,
     total_weekly_premium: total,
-    payout_cap_weekly: 1200
+    payout_cap_weekly: 1200,
+    ml_features_used: {
+      zone_drainage_index: zone_drainage_index,
+      weather_precipitation_probability: weatherProb,
+      platform_historical_uptime: provider_uptime
+    }
   };
 };
 
@@ -190,6 +212,13 @@ const server = http.createServer(async (req, res) => {
     if (routePath === "/api/ledger") {
       return json(res, 200, { ledger: STATE.ledger.slice(-50) });
     }
+    if (routePath.startsWith("/api/user/")) {
+      const phone = routePath.split("/")[3];
+      const user = STATE.users.find(u => u.phone === phone);
+      if (!user) return json(res, 404, { error: "User not found" });
+      const activePolicy = STATE.policies.find(p => p.phone === phone && p.status === "active");
+      return json(res, 200, { user, policy: activePolicy || null });
+    }
     if (routePath === "/api/metrics") {
       return json(res, 200, metrics());
     }
@@ -246,6 +275,53 @@ const server = http.createServer(async (req, res) => {
       event,
       payout
     });
+  }
+
+  if (req.method === "POST" && routePath === "/api/register") {
+    let payload;
+    try { payload = await parseBodyJson(req); } catch { return json(res, 400, { error: "Invalid JSON body" }); }
+    
+    let user = STATE.users.find((u) => u.phone === payload.phone);
+    if (!user) {
+      user = {
+        id: STATE.next_user_id++,
+        phone: payload.phone,
+        name: payload.name || "Gig Worker",
+        platform: payload.platform || "Blinkit",
+        zone: payload.zone || "hsr_layout",
+        created_at: nowIso()
+      };
+      STATE.users.push(user);
+    } else {
+      user.platform = payload.platform || user.platform;
+      user.zone = payload.zone || user.zone;
+      user.name = payload.name || user.name;
+    }
+    return json(res, 201, { user });
+  }
+
+  if (req.method === "POST" && routePath === "/api/policy/buy") {
+    let payload;
+    try { payload = await parseBodyJson(req); } catch { return json(res, 400, { error: "Invalid JSON body" }); }
+    
+    const user = STATE.users.find((u) => u.phone === payload.phone);
+    if (!user) return json(res, 404, { error: "User not found" });
+
+    const pricing = computeWeeklyPremium(payload.zone || user.zone, payload.weather || "heavy");
+    
+    const policy = {
+      id: STATE.next_policy_id++,
+      user_id: user.id,
+      phone: user.phone,
+      zone: payload.zone || user.zone,
+      premium_paid: pricing.total_weekly_premium,
+      status: "active",
+      valid_until: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      created_at: nowIso()
+    };
+    STATE.policies.push(policy);
+    STATE.active_policies++;
+    return json(res, 201, { policy, messaging: `Premium calculation complete utilizing simulated ML features: Area drainage index ${pricing.ml_features_used.zone_drainage_index}, Weather confidence ${pricing.ml_features_used.weather_precipitation_probability}` });
   }
 
   return json(res, 404, { error: "Route not found" });
