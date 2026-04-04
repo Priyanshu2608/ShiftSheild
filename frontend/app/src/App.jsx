@@ -21,10 +21,13 @@ const EVENT_COLORS = {
 
 const formatINR = (value) => `Rs ${Number(value || 0).toLocaleString("en-IN")}`;
 
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
 async function fetchJson(url, options) {
-  const response = await fetch(url, options);
+  const fullUrl = url.startsWith('http') ? url : `${API_BASE}${url}`;
+  const response = await fetch(fullUrl, options);
   if (!response.ok) {
-    throw new Error(`Request failed: ${url}`);
+    throw new Error(`Request failed: ${fullUrl}`);
   }
   return response.json();
 }
